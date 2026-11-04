@@ -534,7 +534,10 @@ body.modal-open #main{overflow:hidden;}
 <!-- 顧客モーダル -->
 <div class="modal-overlay hidden" id="cust-modal" onclick="closeCustModal(event)">
   <div class="modal" onclick="event.stopPropagation()">
-    <div class="modal-title" id="cust-modal-title">顧客を追加</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;">
+      <div class="modal-title" id="cust-modal-title" style="margin-bottom:0;">顧客を追加</div>
+      <button type="button" onclick="closeCustModal()" title="閉じる" style="flex-shrink:0;padding:6px 12px;border-radius:8px;background:#f0efe9;color:#444;border:none;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">✕</button>
+    </div>
     <input type="hidden" id="cm-edit-id">
 
     <div class="form-row">
@@ -563,7 +566,7 @@ body.modal-open #main{overflow:hidden;}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
       <div>
         <div class="form-lbl">領収書</div>
-        <select class="form-select" id="cm-receipt" onchange="onReceiptChange()"><option value="none">なし</option><option value="paper">紙</option><option value="electronic">電子</option></select>
+        <select class="form-select" id="cm-receipt"><option value="none">なし</option><option value="paper">紙</option></select>
       </div>
       <div>
         <div class="form-lbl">掛け払い</div>
@@ -618,18 +621,10 @@ body.modal-open #main{overflow:hidden;}
     </div>
 
     <div class="form-row">
-      <div class="form-lbl">📷 写真（駐車場所・地図など、最大3枚）</div>
+      <div class="form-lbl">📷 写真（駐車場所・地図など、最大4枚）</div>
       <div id="cm-photos-list" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;"></div>
       <input type="file" id="cm-photo-input" accept="image/*" style="display:none;" onchange="onCmPhotoSelected(event)">
       <button type="button" id="cm-photo-add-btn" onclick="triggerCmPhotoPick()" style="margin-top:8px;padding:8px 14px;border-radius:20px;border:1.5px solid var(--border-dark);background:var(--bg);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;color:var(--muted);display:inline-flex;align-items:center;gap:4px;">＋ 写真を追加</button>
-    </div>
-
-    <div id="cm-receipt-section" style="display:none;border-top:1px solid var(--border);margin-top:12px;padding-top:12px;">
-      <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:8px;">🧾 領収書設定</div>
-      <div class="form-row">
-        <div class="form-lbl">メールアドレス</div>
-        <input class="form-input" id="cm-receipt-email" type="email" placeholder="例：info@example.com">
-      </div>
     </div>
 
     <div id="cm-invoice-section" style="display:none;border-top:1px solid var(--border);margin-top:12px;padding-top:12px;">
@@ -885,27 +880,18 @@ body.modal-open #main{overflow:hidden;}
   </div>
 </div>
 
-<!-- ログアウト確認 -->
+<!-- 店舗・役割の切替確認：役割選択画面（管理者・配達員・利用者）に戻るだけの確認ダイアログ。
+     以前は「最初の店舗選択画面」まで戻していたが、戻りすぎでわかりにくいとの要望により、
+     同じ店舗内の役割選択画面に戻るだけの挙動に変更した -->
 <div class="modal-overlay hidden" id="logout-modal" onclick="closeLogoutModal()">
   <div class="modal" onclick="event.stopPropagation()">
     <div class="logout-modal-inner">
       <div class="logout-modal-title" id="logout-modal-shop-name"></div>
-      <div class="logout-modal-sub">役割を選択してください</div>
-      <div style="display:flex;flex-direction:column;gap:8px;margin:16px 0;">
-        <button class="role-btn admin" onclick="switchToAdmin()" style="margin:0;">
-          <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          管理者（職員）
-        </button>
-        <button class="role-btn driver" onclick="closeLogoutModal();loginAsDriver();" style="margin:0;">
-          <svg viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
-          配達員
-        </button>
-        <button class="role-btn" onclick="closeLogoutModal();loginAsUser('modal');" style="margin:0;border:2px solid var(--pinku);background:var(--pinku-bg);color:var(--pinku-dk);">
-          <svg viewBox="0 0 24 24" style="stroke:var(--pinku-dk);"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
-          利用者
-        </button>
+      <div class="logout-modal-sub">役割選択画面に戻ります。よろしいですか？</div>
+      <div class="modal-btns">
+        <button class="btn-cancel" onclick="closeLogoutModal()">戻る</button>
+        <button class="btn-save" onclick="backToRoleSelect()">切り替える</button>
       </div>
-      <button style="width:100%;padding:10px;border:none;background:none;color:var(--muted);font-size:12px;cursor:pointer;font-family:inherit;font-weight:500;text-decoration:underline;" onclick="doLogout()">別の店舗に切り替える</button>
     </div>
   </div>
 </div>
@@ -1159,7 +1145,7 @@ let MASTER = MASTER_DEFAULT();
 const counts={};
 let bulkOrders={}; // initCountsより前に定義必須
 let bulkMemos={};
-// お客様ごとの写真（配達先の目印・地図等、最大3枚）。{custId: [dataURL, ...]}
+// お客様ごとの写真（配達先の目印・地図等、最大4枚）。{custId: [dataURL, ...]}
 // MASTER本体には含めず、別のFirestoreサブコレクション(customerPhotos)に保存する。
 // 理由: MASTER(店舗のメインドキュメント)は入力のたびに丸ごと保存し直す作りのため、
 // ここに写真データ(容量が大きい)を混ぜると、毎回の保存が重くなり、
@@ -1683,11 +1669,7 @@ function showCourseMenu(id,name){
   });
   const _selDateKey=fmtDate(selectedDate);
   const hasDailyMemo=!!(bulkMemos[_selDateKey]&&bulkMemos[_selDateKey][id]);
-  const receiptEligible = m.receiptType==='electronic' && m.receiptEmail;
   const actionsHtml =
-    (receiptEligible?`<div class="course-menu-item" style="padding:14px 20px;font-size:15px;" onclick="closeCourseMenu();manualSendReceiptFromInput('${id}')">
-      <span>🧾</span><span>領収書を送信</span>
-    </div>`:'') +
     `<div class="course-menu-item" style="padding:14px 20px;font-size:15px;" onclick="closeCourseMenu();openDailyMemoModal('${id}','${escJs(name)}')">
       <span>📝</span><span>${hasDailyMemo?'今日だけのメモを編集':'今日だけのメモを追加'}</span>
     </div>`;
@@ -1952,7 +1934,7 @@ function toggleDone(id){
   } else {
     done.add(id);
     toast('配達完了 ✓');
-    maybeSendReceiptOnDelivery(id); // 領収書「電子」設定のお客様には、この瞬間に自動でメール送信を試みる
+    // 領収書の電子自動送信は2026年9月に一旦撤去（下のmaybeSendReceiptOnDeliveryは無効化中。詳細はその定義部のコメント参照）
   }
   saveToLocal();
   renderDelivery();
@@ -2159,12 +2141,12 @@ function fixInputFontSize(container){
     el.style.fontSize='16px';
   });
 }
-// ── お客様の写真（配達先の目印・地図など、最大3枚） ──
+// ── お客様の写真（配達先の目印・地図など、最大4枚） ──
 let _cmPhotos=[]; // 顧客編集フォームで今まさに編集中の写真一覧（保存を押すまでcustomerPhotosには反映しない）
-const CM_PHOTO_MAX=3;
+const CM_PHOTO_MAX=4;
 // 写真の圧縮処理は非同期(少し時間がかかる)なので、その間に何枚追加中かを数えておく。
 // これが無いと、圧縮が終わる前に連続で「＋写真を追加」を押した場合に上限チェックをすり抜けて
-// 4枚以上追加できてしまったり、逆に反映が遅れて「アップロードしたのに反映されない」ように見えてしまう。
+// 上限(CM_PHOTO_MAX)を超えて追加できてしまったり、逆に反映が遅れて「アップロードしたのに反映されない」ように見えてしまう。
 let _cmPhotoProcessingCount=0;
 // 顧客編集フォームを開くたびに増える番号。圧縮が終わる前に別のお客様の編集に切り替えた場合、
 // 古い方の処理結果が新しい方の_cmPhotosに紛れ込む(全く別のお客様の写真になってしまう)事故を防ぐ
@@ -2298,13 +2280,13 @@ function openCustModal(id){
     document.getElementById('cm-yomi').value=m.yomi||'';
     document.getElementById('cm-course').value=m.course;
     document.getElementById('cm-count').value=(m.defaultCount!=null?m.defaultCount:0);
-    document.getElementById('cm-receipt').value=m.receiptType||(m.receipt?'paper':'none');
+    // 領収書「電子」は撤去済みのため、以前に電子設定だったお客様は「紙」扱いで表示する
+    document.getElementById('cm-receipt').value=(m.receiptType==='electronic'?'paper':(m.receiptType||(m.receipt?'paper':'none')));
     document.getElementById('cm-kake').value=String(m.kake);
     document.getElementById('cm-memo').value=m.memo;
     document.getElementById('cm-address').value=m.address||'';
     document.getElementById('cm-time-input').value=m.deliveryTime||'';
     document.getElementById('cm-email').value=m.email||'';
-    document.getElementById('cm-receipt-email').value=m.receiptEmail||'';
     document.getElementById('cm-closing').value=m.closing||'';
     document.getElementById('cm-billname').value=m.billname||'';
     document.getElementById('cm-staff').value=m.staffId||'';
@@ -2332,7 +2314,6 @@ function openCustModal(id){
     document.getElementById('cm-address').value='';
     document.getElementById('cm-time-input').value='';
     document.getElementById('cm-email').value='';
-    document.getElementById('cm-receipt-email').value='';
     document.getElementById('cm-closing').value='';
     document.getElementById('cm-billname').value='';
     document.getElementById('cm-staff').value='';
@@ -2343,7 +2324,6 @@ function openCustModal(id){
   }
   onCourseChange(document.getElementById('cm-course').value);
   onKakeChange();
-  onReceiptChange();
   selectCourse(document.getElementById('cm-course').value);
   renderCmPhotos();
 }
@@ -2420,10 +2400,6 @@ function onKakeChange(){
   const isKake=document.getElementById('cm-kake').value==='true';
   document.getElementById('cm-invoice-section').style.display=isKake?'block':'none';
 }
-function onReceiptChange(){
-  const isElectronic=document.getElementById('cm-receipt').value==='electronic';
-  document.getElementById('cm-receipt-section').style.display=isElectronic?'block':'none';
-}
 function blurAll(){
   if(document.activeElement && document.activeElement.blur){
     document.activeElement.blur();
@@ -2469,7 +2445,6 @@ async function saveCust(){
     address:document.getElementById('cm-address').value.trim(),
     deliveryTime:document.getElementById('cm-time-input').value||'',
     email:document.getElementById('cm-email').value.trim(),
-    receiptEmail:document.getElementById('cm-receipt-email').value.trim(),
     closing:document.getElementById('cm-closing').value,
     billname:document.getElementById('cm-billname').value.trim(),
     staffId:course==='pinku'?document.getElementById('cm-staff').value:'',
@@ -3891,6 +3866,18 @@ function onYoyakuCellInput(e, key, col){
     e.target.style.background='var(--bg)';
     e.target.style.color='var(--text)';
   }
+  // 以前はここで保存していなかったため、セルに数字を入れただけで「登録する」ボタンを
+  // 押し忘れると、その入力が保存されずに消えてしまう不具合があった（他の画面は入力する
+  // たびに自動保存されるのに、この画面だけ手動登録が必要になっていて分かりにくかったため）。
+  // 他の画面（本日の注文のsetC等）と同じく、入力のたびに自動保存するようにする。
+  saveToLocal();
+  // 今まさに編集した日付が「本日の注文」タブで選択中の日付と同じ場合、
+  // countsにもすぐ反映しておく（登録するボタンを押さなくても表示が食い違わないように）。
+  if(key===fmtDate(selectedDate)){
+    counts[custId]=bulkOrders[key]&&bulkOrders[key][custId]!==undefined?bulkOrders[key][custId]:getDefaultCount(MASTER.find(m=>m.id===custId)||{}, selectedDate.getDay());
+    updateHdrTotal();
+    _updateCardValue(custId);
+  }
 }
 function onYoyakuCellKeydown(e, key, col){
   if(e.key==='Enter'||e.key==='Tab'){
@@ -4179,6 +4166,8 @@ function saveYoyaku(){
   saveToLocal();
   toast(`${registered}日分の予約を登録しました`);
   renderInputList();
+  // 登録完了後は、検索欄・選択中のお客様表示を元の状態に戻す(選択したお客様の表示が残り続けないようにするため)
+  clearYoyakuCust();
 }
 
 // ── 請求期間（締め日）の計算 ──
@@ -4485,6 +4474,12 @@ async function execAutoSendInvoice(){
 }
 
 // ── 領収書（電子）の自動送信：配達完了チェックを入れた瞬間に送る ──
+// 【2026年9月：この機能は一旦無効化中】初期段階で機能を詰め込みすぎないよう、
+// 顧客編集画面の「電子」選択肢・メールアドレス欄・配達完了時の自動送信・「⋯」メニューからの手動送信を
+// すべて撤去済み。ただしこの下の3つの関数（PDF作成・自動送信・手動送信）自体は削除せずそのまま残してある。
+// 再び有効化したくなった場合は、(1)顧客編集フォームに「電子」選択肢とメールアドレス欄を戻す、
+// (2)toggleDone()内でmaybeSendReceiptOnDelivery(id)を呼ぶ、(3)showCourseMenu()の「⋯」メニューに
+// 「領収書を送信」項目を戻す、の3箇所を元に戻すだけで良い（土台のPDF作成・送信の仕組みは変更していないため）。
 // 領収書PDFを組み立てて画像化し、既存の請求書と同じGoogle Apps Script中継経由でメール送信する。
 // (Apps Script側は宛先・件名・本文・PDFを受け取って送るだけの汎用の仕組みなので、
 //  請求書用に作った同じWebアプリ・同じ合言葉をそのまま使い回せる)
@@ -5624,7 +5619,11 @@ function setupCustomerPhotosListener(shop){
         const modalOpen=document.getElementById('cust-modal') && !document.getElementById('cust-modal').classList.contains('hidden');
         if(modalOpen && editId && editId.value){ _cmPhotos=(customerPhotos[editId.value]||[]).slice(); renderCmPhotos(); }
       }catch(e){}
-      if(currentTab==='delivery'){ try{ renderDelivery(); }catch(e){} }
+      // 配達タブは画面全体を作り直す仕組みのため、配達員が何か操作している最中（入力欄にフォーカス中）に
+      // 他端末からの写真の変更が届いて再描画してしまうと、画面がガクッと揺れたりスクロール位置が
+      // 飛んだりする不具合の原因になる。安全なタイミングでなければ今回は再描画を見送る
+      // （写真バッジの表示更新が少し遅れるだけで、次にタブを開き直した際には反映される）。
+      if(currentTab==='delivery' && _canSafeRerenderNow()){ try{ renderDelivery(); }catch(e){} }
     }
   }, (err)=>{
     console.error('お客様の写真の同期でエラーが発生しました', err);
@@ -5830,8 +5829,10 @@ function loginAsDriver(){
   currentDriverCourse='all';
   currentDriverPinkStaff='';
   try{ localStorage.setItem(LS_ROLE,'driver'); localStorage.setItem(LS_COURSE,'all'); }catch(e){}
-  document.getElementById('login-screen').classList.add('hidden');
-  gotoTab('delivery');
+  // 以前はここで直接gotoTab('delivery')していたため、管理者画面から「店舗・役割を切替」経由で
+  // 配達員に切り替えた際、管理者用のメニュー（顧客・売上等）が非表示にならず残ってしまう不具合があった。
+  // 他のログイン経路（loginDriver等）と同じくapplyRole()を通すことで、ナビ表示の整理も含めて統一する。
+  applyRole();
 }
 function loginAsUser(from){
   _driverSelectFrom=from||'login';
@@ -6070,6 +6071,20 @@ function showSettingMenu(){
   document.getElementById('logout-modal-shop-name').textContent=currentShop+'店';
   _openModal('logout-modal');
 }
+// 店舗・役割切替の確認で「切り替える」を押した時の実際の遷移先。
+// 以前は店舗(甲子園/杭瀬/立花)の選択画面まで毎回戻していたが、戻りすぎてわかりにくいとの
+// 要望により、同じ店舗の中の役割選択画面(管理者/配達員/利用者)に戻るだけに変更した。
+// 店舗自体を切り替える手段は今回不要とのことで廃止したため、currentShopはそのまま維持する。
+function backToRoleSelect(){
+  closeLogoutModal();
+  document.getElementById('login-screen').classList.remove('hidden');
+  document.getElementById('lc-shop').classList.add('hidden');
+  document.getElementById('lc-admin').classList.add('hidden');
+  document.getElementById('lc-driver').classList.add('hidden');
+  document.getElementById('lc-role-title').textContent=currentShop+' - 役割を選択';
+  document.getElementById('lc-role').classList.remove('hidden');
+}
+// 以前の「店舗選択画面まで戻る」機能(未使用)。将来また必要になった場合に備えて残している。
 function doLogout(){
   try{
     localStorage.removeItem(LS_ROLE);
