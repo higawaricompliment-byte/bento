@@ -534,7 +534,7 @@ body.modal-open #main{overflow:hidden;}
 <!-- 顧客モーダル -->
 <div class="modal-overlay hidden" id="cust-modal" onclick="closeCustModal(event)">
   <div class="modal" onclick="event.stopPropagation()">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;">
+    <div style="position:sticky;top:0;z-index:3;background:var(--surface);display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;padding-bottom:4px;">
       <div class="modal-title" id="cust-modal-title" style="margin-bottom:0;">顧客を追加</div>
       <button type="button" onclick="closeCustModal()" title="閉じる" style="flex-shrink:0;padding:6px 12px;border-radius:8px;background:#f0efe9;color:#444;border:none;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">✕</button>
     </div>
@@ -2873,6 +2873,9 @@ function ensureSalesData(dateKey){
 ensureSalesData(fmtDate(selectedDate));
 let UNIT_PRICE=650;
 const EXPENSE_PRESET_CATEGORIES=['消耗品','食材費','交通費','通信費','雑費','その他'];
+// 「本日の締め」機能：締めた日(YYYY-MM-DD)だけ「締めを解除する」の確認文言を表示するための状態。
+// 日付をまたいでも別の日の確認画面が残ってしまわないよう、日付キーで管理する
+let _salesUnlockConfirmingDate=null;
 
 function renderSales(){
   const allItems=MASTER.filter(m=>counts[m.id]>0);
@@ -2890,8 +2893,15 @@ function renderSales(){
   const afterDeposit=coinTotal-(parseInt(salesData.bankDeposit)||0);
   const expectedSafeTotal=cashSafeBalance+actualCash;
   const dateLabel=document.getElementById('date-bar-label').textContent;
+  // この日の「締め」が完了しているか。完了していれば、金額の入力欄をすべて編集不可にする
+  const salesLocked=!!salesData.closed;
+  const todayKeyForSales=fmtDate(selectedDate);
+  const unlockConfirming=_salesUnlockConfirmingDate===todayKeyForSales;
 
   const html=`<div class="sview">
+
+    <!-- 金額の入力欄をまとめて編集不可にする範囲(本日の締めが完了している間) -->
+    <div id="sales-lockable-area">
 
     <!-- サマリーカード（明るいデザイン） -->
     <div style="background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);padding:16px;margin-bottom:12px;box-shadow:var(--shadow);">
@@ -3096,6 +3106,34 @@ function renderSales(){
       </div>
     </div>
 
+    </div><!-- /sales-lockable-area -->
+
+    <!-- 本日の締め -->
+    <div class="sblock" style="margin-bottom:20px;">
+      <div style="padding:14px 16px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+          <span style="font-size:14px;">🔒</span>
+          <span style="font-size:14px;font-weight:800;">本日の締め</span>
+        </div>
+        ${!salesLocked?`
+          <div style="font-size:11px;color:var(--muted);margin-bottom:10px;">金額の入力がすべて終わったら押してください。押すと、この画面の金額の入力欄が編集できなくなり、うっかり数字を変えてしまうのを防げます。</div>
+          <button onclick="closeSalesForToday()" style="width:100%;padding:12px;border-radius:var(--radius-sm);border:none;background:var(--text);color:#fff;font-size:14px;font-weight:800;font-family:inherit;cursor:pointer;">🔒 本日の締めを完了する</button>
+        `:unlockConfirming?`
+          <div class="del-confirm-msg">解除すると、金額をもう一度編集できるようになります。本当に解除しますか？</div>
+          <div style="display:flex;gap:8px;">
+            <button onclick="cancelUnlockSalesClosing()" style="flex:1;padding:10px;border-radius:var(--radius-sm);border:1.5px solid var(--border-dark);background:#fff;color:var(--muted);font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;">やめる</button>
+            <button onclick="unlockSalesClosing()" style="flex:1;padding:10px;border-radius:var(--radius-sm);border:none;background:#C0392B;color:#fff;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;">解除する</button>
+          </div>
+        `:`
+          <div style="background:var(--midori-bg);border-radius:var(--radius-sm);padding:12px 14px;margin-bottom:10px;display:flex;align-items:center;gap:8px;">
+            <span style="font-size:18px;">✅</span>
+            <span style="font-size:13px;font-weight:800;color:var(--midori-dk);">本日の締めは完了しています</span>
+          </div>
+          <button onclick="confirmUnlockSalesClosing()" style="width:100%;padding:10px;border-radius:var(--radius-sm);border:1.5px solid var(--border-dark);background:#fff;color:var(--muted);font-size:12.5px;font-weight:700;font-family:inherit;cursor:pointer;">🔓 締めを解除して修正する</button>
+        `}
+      </div>
+    </div>
+
     <!-- 掛け一覧 -->
     <div class="sblock" style="margin-bottom:20px;">
       <div style="padding:14px 16px 6px;">
@@ -3112,7 +3150,7 @@ function renderSales(){
             <div style="font-size:12px;font-weight:700;color:var(--muted);margin:0 8px;flex-shrink:0;">${counts[m.id]}食</div>
             <div style="font-size:13px;font-weight:800;color:var(--ao);flex-shrink:0;margin-right:8px;">${(counts[m.id]*UNIT_PRICE).toLocaleString()}円</div>
             <button onclick="sendInvoice('${m.id}')"
-              style="flex-shrink:0;padding:3px 8px;border-radius:12px;border:1px solid var(--ao);background:var(--ao-bg);color:var(--ao);font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;">📄 請求</button>
+              style="flex-shrink:0;padding:3px 8px;border-radius:12px;border:1px solid var(--ao);background:var(--ao-bg);color:var(--ao);font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;">📄 請求書</button>
           </div>
         `).join('')}
       </div>
@@ -3120,10 +3158,44 @@ function renderSales(){
 
   </div>`;
   document.getElementById('tab-sales').innerHTML=html;
+  // 締め完了中は、金額の入力欄(sales-lockable-area内のinput/select/ボタン)をまとめて編集不可にする
+  if(salesLocked){
+    document.querySelectorAll('#sales-lockable-area input, #sales-lockable-area select, #sales-lockable-area button').forEach(el=>{ el.disabled=true; });
+  }
   _refreshCashDiff();
-  setTimeout(()=>{
-    document.querySelectorAll('#tab-sales input').forEach(el=>el.style.fontSize='16px');
-  },50);
+  // iOSでの自動ズームを防ぐため、16px未満の入力欄だけ16pxに引き上げる。
+  // 以前はsetTimeoutで50ms後に#tab-sales内の全inputへ一律16pxを適用していたが、
+  // 金庫残高・PayPay・銀行入金のように元々22pxでデザインされた入力欄まで
+  // タブ切替直後に22px→16pxへ変わって見えてしまい、「枠がガタつく」原因になっていた。
+  // 対象を16px未満の入力欄だけに絞り、描画と同時（setTimeoutを使わず）に適用することで、
+  // 見た目が一瞬だけ変化してしまう現象を防ぐ。
+  document.querySelectorAll('#tab-sales input').forEach(el=>{
+    const cur=parseFloat(getComputedStyle(el).fontSize);
+    if(cur && cur<16) el.style.fontSize='16px';
+  });
+}
+// 「本日の締めを完了する」：以降、金額の入力欄を編集できなくして、うっかり数字を変えてしまう事故を防ぐ
+function closeSalesForToday(){
+  salesData.closed=true;
+  saveToLocal();
+  renderSales();
+  toast('本日の締めを完了しました');
+}
+// 「締めを解除して修正する」の確認段階に入る(いきなり解除せず、一度確認を挟む)
+function confirmUnlockSalesClosing(){
+  _salesUnlockConfirmingDate=fmtDate(selectedDate);
+  renderSales();
+}
+function cancelUnlockSalesClosing(){
+  _salesUnlockConfirmingDate=null;
+  renderSales();
+}
+function unlockSalesClosing(){
+  salesData.closed=false;
+  _salesUnlockConfirmingDate=null;
+  saveToLocal();
+  renderSales();
+  toast('締めを解除しました');
 }
 
 function openPrintModal(){
@@ -3419,9 +3491,14 @@ function selectYoyakuCust(id, name){
   }
   // グリッドのセルを顧客の予約データで更新（全再描画せずDOMを直接更新）
   const m=MASTER.find(x=>x.id===id);
+  const _todayZero=new Date(TODAY); _todayZero.setHours(0,0,0,0);
   document.querySelectorAll('[id^="yoyaku-cell-"]').forEach(el=>{
-    if(el.disabled) return;
     const key=el.dataset.key;
+    // お客様が選択されたので、これまで「未選択のため無効」になっていたセルを使えるようにする。
+    // ただし過去日は選択後も引き続き入力不可のまま
+    const isPast=parseDateKey(key)<_todayZero;
+    el.disabled=isPast;
+    if(isPast) return;
     let val=bulkOrders[key]?bulkOrders[key][id]:undefined;
     // 予約未登録の場合はdefaultCount/weekCountsを初期値として表示
     if((val===undefined||val===''||val===null) && m){
@@ -3724,6 +3801,9 @@ function renderYoyaku(){
     weekDates.forEach(function(dt,i){
       const key=fmtDate(dt);
       const isPast=dt<today;
+      // お客様を選択する前は、どの日付のセルも入力できないようにする
+      // (選択前は数字を入れても保存先が無く、後から顧客を選ぶとその場で表示が変わってしまい紛らわしいため)
+      const cellDisabled=isPast||!custId;
       let val=custId&&bulkOrders[key]?bulkOrders[key][custId]:undefined;
       if((val===undefined||val===''||val===null)&&custId){
         const cm=MASTER.find(x=>x.id===custId);
@@ -3736,11 +3816,11 @@ function renderYoyaku(){
       html+='<input type="number" min="0" max="99" placeholder="-"';
       html+=' id="yoyaku-cell-'+key+'"';
       html+=' data-key="'+key+'" data-col="'+i+'"';
-      if(isPast) html+=' disabled';
+      if(cellDisabled) html+=' disabled';
       html+=' oninput="onYoyakuCellInput(event,this.dataset.key,+this.dataset.col)"';
       html+=' onkeydown="onYoyakuCellKeydown(event,this.dataset.key,+this.dataset.col)"';
       html+=' value="'+(hasVal?val:'')+'"';
-      html+=' style="text-align:center;padding:10px 2px;font-size:17px;font-weight:800;border-radius:var(--radius-sm);border:1.5px solid '+(isPast?'var(--border-dark)':hasVal?'var(--ao)':'var(--border-dark)')+';background:'+(isPast?'#f0f0f0':hasVal?'var(--ao-bg)':'var(--bg)')+';color:'+(isPast?'#ccc':hasVal?'var(--ao)':'var(--text)')+';font-family:inherit;width:100%;">';
+      html+=' style="text-align:center;padding:10px 2px;font-size:17px;font-weight:800;border-radius:var(--radius-sm);border:1.5px solid '+(cellDisabled?'var(--border-dark)':hasVal?'var(--ao)':'var(--border-dark)')+';background:'+(cellDisabled?'#f0f0f0':hasVal?'var(--ao-bg)':'var(--bg)')+';color:'+(cellDisabled?'#ccc':hasVal?'var(--ao)':'var(--text)')+';font-family:inherit;width:100%;">';
     });
     html+='</div>';
     // メモ行（メモがある日だけ表示）
@@ -3796,6 +3876,8 @@ function renderYoyaku(){
     html+='<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:4px;">';
     exWeekDates.forEach(function(dt,i){
       const key=fmtDate(dt);
+      // お客様を選択する前は、こちらの追加週のセルも入力できないようにする(上の週と同じ理由)
+      const cellDisabled=!custId;
       let val=custId&&bulkOrders[key]?bulkOrders[key][custId]:undefined;
       if((val===undefined||val===''||val===null)&&custId){
         const cm=MASTER.find(x=>x.id===custId);
@@ -3808,10 +3890,11 @@ function renderYoyaku(){
       html+='<input type="number" min="0" max="99" placeholder="-"';
       html+=' id="yoyaku-cell-'+key+'"';
       html+=' data-key="'+key+'" data-col="'+i+'"';
+      if(cellDisabled) html+=' disabled';
       html+=' oninput="onYoyakuCellInput(event,this.dataset.key,+this.dataset.col)"';
       html+=' onkeydown="onYoyakuCellKeydown(event,this.dataset.key,+this.dataset.col)"';
       html+=' value="'+(hasVal?val:'')+'"';
-      html+=' style="text-align:center;padding:10px 2px;font-size:17px;font-weight:800;border-radius:var(--radius-sm);border:1.5px solid '+(hasVal?'var(--ao)':'var(--border-dark)')+';background:'+(hasVal?'var(--ao-bg)':'var(--bg)')+';color:'+(hasVal?'var(--ao)':'var(--text)')+';font-family:inherit;width:100%;">';
+      html+=' style="text-align:center;padding:10px 2px;font-size:17px;font-weight:800;border-radius:var(--radius-sm);border:1.5px solid '+(cellDisabled?'var(--border-dark)':hasVal?'var(--ao)':'var(--border-dark)')+';background:'+(cellDisabled?'#f0f0f0':hasVal?'var(--ao-bg)':'var(--bg)')+';color:'+(cellDisabled?'#ccc':hasVal?'var(--ao)':'var(--text)')+';font-family:inherit;width:100%;">';
     });
     html+='</div>';
     html+='<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:2px;">';
@@ -4706,6 +4789,12 @@ function printInvoice(){
 function gotoTab(tab){
   const prevTab=currentTab;
   currentTab=tab;
+  // 別アプリに切り替えてしばらく放置した後に戻ると、スマホ側の都合でこのページが裏で
+  // 読み込み直される（＝全てのJS変数が最初からやり直しになる）ことがある。
+  // その際、今いたタブを覚えておらずいつも「本日注文」タブに戻ってしまうのが
+  // 「勝手にトップ画面に変わる」ように見える原因だったため、タブを切り替えるたびに
+  // 最後に開いていたタブをlocalStorageに覚えておき、復帰時にapplyRole()から復元する。
+  try{ localStorage.setItem(lsKey('bentoLastTab'), tab); }catch(e){}
   // カレンダーが開いていたら閉じる
   if(calOpen){
     calOpen=false;
@@ -4950,6 +5039,18 @@ function _fetchArchivedSalesIfMissing(dateKey){
 }
 
 // ── 経理向けデータのCSV書き出し ──
+// 指定の処理(Promise)が制限時間内に終わらなかった場合、代わりにタイムアウトとして失敗させる。
+// 通信状況が悪い場合などに「データを集めています…」の表示のまま固まって見えてしまうのを防ぐための保険
+function _withTimeout(promise, ms){
+  return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{
+      const err=new Error('タイムアウトしました');
+      err._isTimeout=true;
+      reject(err);
+    }, ms);
+    promise.then(v=>{ clearTimeout(timer); resolve(v); }, e=>{ clearTimeout(timer); reject(e); });
+  });
+}
 // 指定店舗・指定期間の日別実績(orderHistory)を、日付をキーにした「食数の内訳」オブジェクトで返す
 async function fetchShopOrderHistoryRangeCounts(shop,startKey,endKey){
   if(!window.__fb || !window.__fb.ready) return {};
@@ -5022,6 +5123,10 @@ function openCsvExportModal(){
   if(box) box.classList.add('hidden');
   const status=document.getElementById('csv-status');
   if(status) status.textContent='';
+  // 前回開いた時に通信が固まったまま等で「ダウンロードボタンが押せないまま」になっていた場合に備えて、
+  // 開くたびに必ず押せる状態に戻しておく
+  const btn=document.getElementById('csv-download-btn');
+  if(btn) btn.disabled=false;
   _openModal('csv-export-modal');
 }
 function closeCsvExportModal(){
@@ -5051,16 +5156,23 @@ async function generateAndDownloadCsv(){
 
   try{
     const SHOP_NAMES=['甲子園','杭瀬','立花'];
-    const perShop={};
-    for(const shop of SHOP_NAMES){
-      const [counts, sales, master]=await Promise.all([
+    // 3店舗分を順番に待つと、電波の悪い場所では特に体感時間が長くなるため、同時に取得する。
+    // また、通信が固まったまま進まなくなる事態に備えて、全体に時間制限(30秒)を設け、
+    // 超えた場合は「データを集めています…」のまま固まって見えてしまわないようにする
+    const perShopList=await _withTimeout(
+      Promise.all(SHOP_NAMES.map(shop=>Promise.all([
         fetchShopOrderHistoryRangeCounts(shop, startKey, endKey),
         fetchShopSalesRecordsRangeData(shop, startKey, endKey),
         fetchShopMasterForCsv(shop),
-      ]);
+      ]))),
+      30000
+    );
+    const perShop={};
+    SHOP_NAMES.forEach((shop,i)=>{
+      const [counts, sales, master]=perShopList[i];
       const kakeSet=new Set((master||[]).filter(m=>m.kake).map(m=>m.id));
       perShop[shop]={counts, sales, kakeSet};
-    }
+    });
 
     if(typeof XLSX==='undefined'){
       if(status) status.textContent='書き出し機能の読み込みに失敗しました。通信環境を確認してください';
@@ -5109,7 +5221,11 @@ async function generateAndDownloadCsv(){
     toast('Excelファイルをダウンロードしました');
   }catch(e){
     console.error('経理データの書き出しに失敗しました', e);
-    if(status) status.textContent='書き出しに失敗しました。通信環境を確認してもう一度お試しください';
+    if(e && e._isTimeout){
+      if(status) status.textContent='通信に時間がかかっています。電波の良い場所でもう一度お試しください';
+    } else {
+      if(status) status.textContent='書き出しに失敗しました。通信環境を確認してもう一度お試しください';
+    }
     toast('Excelファイルの作成に失敗しました');
   }finally{
     if(btn) btn.disabled=false;
@@ -5968,7 +6084,14 @@ function applyRole(){
     document.getElementById('nav-yoyaku').classList.remove('hidden');
     document.getElementById('nav-summary').classList.remove('hidden');
     document.getElementById('nav-sales').classList.remove('hidden');
-    gotoTab('input');
+    // 復帰時は、最後に開いていたタブがあればそこに戻す（無ければ「本日注文」）
+    const _adminTabs=['input','summary','yoyaku','customer','sales'];
+    let _restoreTab='input';
+    try{
+      const _saved=localStorage.getItem(lsKey('bentoLastTab'));
+      if(_saved && _adminTabs.includes(_saved)) _restoreTab=_saved;
+    }catch(e){}
+    gotoTab(_restoreTab);
   } else {
     document.getElementById('nav-input').classList.add('hidden');
     document.getElementById('nav-customer').classList.add('hidden');
