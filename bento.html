@@ -622,7 +622,7 @@ body.modal-open #main{overflow:hidden;}
 
     <div class="form-row">
       <div class="form-lbl">📞 電話番号</div>
-      <input class="form-input" id="cm-phone" type="tel" inputmode="tel" placeholder="例：090-1234-5678">
+      <input class="form-input" id="cm-phone" type="text" inputmode="numeric" placeholder="例：090-1234-5678" oninput="formatPhoneInput(this)">
     </div>
 
     <div class="form-row">
@@ -694,7 +694,7 @@ body.modal-open #main{overflow:hidden;}
     </div>
     <div class="form-row">
       <div class="form-lbl">電話番号</div>
-      <input class="form-input" id="om-phone" type="tel" placeholder="例：090-1234-5678">
+      <input class="form-input" id="om-phone" type="text" inputmode="numeric" placeholder="例：090-1234-5678" oninput="formatPhoneInput(this)">
     </div>
     <div class="form-row">
       <div class="form-lbl">📍 住所</div>
@@ -1375,6 +1375,38 @@ function escHtml(str){
     .replace(/'/g,'&#39;');
 }
 
+// 電話番号入力欄：数字だけを打っていくと自動で「-」区切りが入るようにする。
+// 携帯(070/080/090)やIP電話(050)は3-4-4、東京03・大阪06は2-4-4、
+// 0790〜0799(西宮0798など兵庫の一部)は4-2-4、それ以外の一般的な市外局番は3-3-4と仮定して整形する
+// （実際の市外局番の桁数を完全に判定する仕組みは無いため、あくまで目安のグループ分け）。
+// カーソル位置は「直前までに入力されていた数字の個数」を基準に、ハイフン挿入後も同じ数字の後ろに来るよう調整する。
+function _phoneGroupSizes(digits){
+  if(/^(070|080|090|050)/.test(digits)) return [3,4,4];
+  if(/^(03|06)/.test(digits)) return [2,4,4];
+  if(/^079[0-9]/.test(digits)) return [4,2,4];
+  return [3,3,4];
+}
+function formatPhoneInput(el){
+  const raw=el.value;
+  const caretDigitsBefore=(raw.slice(0,el.selectionStart||raw.length).match(/\d/g)||[]).length;
+  const digits=raw.replace(/[^\d]/g,'').slice(0,11);
+  const sizes=_phoneGroupSizes(digits);
+  let out='',pos=0;
+  for(let i=0;i<sizes.length && pos<digits.length;i++){
+    if(i>0) out+='-';
+    out+=digits.slice(pos,pos+sizes[i]);
+    pos+=sizes[i];
+  }
+  el.value=out;
+  // 新しいカーソル位置を、元と同じ「何個目の数字の後ろか」から逆算する
+  let newPos=0,seen=0;
+  while(newPos<out.length && seen<caretDigitsBefore){
+    if(/\d/.test(out[newPos])) seen++;
+    newPos++;
+  }
+  try{ el.setSelectionRange(newPos,newPos); }catch(e){}
+}
+
 function sortByKana(arr){
   return [...arr].sort((a,b)=>a.name.localeCompare(b.name,'ja'));
 }
@@ -1732,12 +1764,12 @@ function showDeliveryInfoPopup(id){
   const menu=document.getElementById('course-menu');
   menu.innerHTML=`<div style="background:var(--surface);border-radius:22px 22px 0 0;padding:16px 20px calc(28px + env(safe-area-inset-bottom,0px));width:100%;max-height:80vh;overflow-y:auto;">
     <div style="width:36px;height:4px;background:var(--border-dark);border-radius:2px;margin:0 auto 16px;"></div>
-    <div style="font-size:26px;font-weight:900;line-height:1.3;margin-bottom:14px;">${escHtml(m.name)}</div>
-    ${m.deliveryTime?`<div style="font-size:16px;font-weight:800;color:#8a5a00;background:#FFF8E6;border-radius:10px;padding:10px 14px;margin-bottom:10px;">⏰ ${escHtml(m.deliveryTime)}までにお届け</div>`:''}
-    ${m.phone?`<a href="tel:${escHtmlAttr(m.phone)}" style="display:block;font-size:20px;font-weight:800;color:var(--ao);background:var(--ao-bg);border-radius:12px;padding:14px 16px;margin-bottom:10px;text-decoration:none;">📞 ${escHtml(m.phone)}</a>`:''}
-    ${m.address?`<a href="https://maps.google.com/?q=${encodeURIComponent(m.address)}" target="_blank" rel="noopener" style="display:block;font-size:18px;font-weight:700;color:var(--text);background:var(--bg);border-radius:12px;padding:14px 16px;margin-bottom:10px;text-decoration:none;line-height:1.4;">📍 ${escHtml(m.address)}</a>`:''}
-    ${m.memo?`<div style="font-size:16px;font-weight:600;color:var(--muted);background:var(--bg);border-radius:12px;padding:12px 14px;margin-bottom:10px;white-space:pre-wrap;">📝 ${escHtml(m.memo)}</div>`:''}
-    ${dailyMemo?`<div style="font-size:16px;font-weight:700;color:#0A3570;background:#EBF3FD;border-left:3px solid var(--ao);border-radius:8px;padding:12px 14px;margin-bottom:10px;white-space:pre-wrap;">📝 本日メモ：${escHtml(dailyMemo)}</div>`:''}
+    <div style="font-size:32px;font-weight:900;line-height:1.3;margin-bottom:14px;">${escHtml(m.name)}</div>
+    ${m.deliveryTime?`<div style="font-size:19px;font-weight:900;color:#8a5a00;background:#FFF8E6;border-radius:10px;padding:12px 14px;margin-bottom:10px;">⏰ ${escHtml(m.deliveryTime)}までにお届け</div>`:''}
+    ${m.phone?`<a href="tel:${escHtmlAttr(m.phone)}" style="display:block;font-size:25px;font-weight:900;color:var(--ao);background:var(--ao-bg);border-radius:12px;padding:16px;margin-bottom:10px;text-decoration:none;">📞 ${escHtml(m.phone)}</a>`:''}
+    ${m.address?`<a href="https://maps.google.com/?q=${encodeURIComponent(m.address)}" target="_blank" rel="noopener" style="display:block;font-size:22px;font-weight:800;color:var(--text);background:var(--bg);border-radius:12px;padding:16px;margin-bottom:10px;text-decoration:none;line-height:1.4;">📍 ${escHtml(m.address)}</a>`:''}
+    ${m.memo?`<div style="font-size:19px;font-weight:700;color:var(--muted);background:var(--bg);border-radius:12px;padding:14px 16px;margin-bottom:10px;white-space:pre-wrap;">📝 ${escHtml(m.memo)}</div>`:''}
+    ${dailyMemo?`<div style="font-size:19px;font-weight:800;color:#0A3570;background:#EBF3FD;border-left:3px solid var(--ao);border-radius:8px;padding:14px 16px;margin-bottom:10px;white-space:pre-wrap;">📝 本日メモ：${escHtml(dailyMemo)}</div>`:''}
     <div class="course-menu-item" style="justify-content:center;color:var(--muted);font-size:15px;margin-top:6px;" onclick="closeCourseMenu()">閉じる</div>
   </div>`;
   menu.classList.remove('hidden');
@@ -1877,18 +1909,21 @@ function renderDelivery(){
             style="width:36px;height:36px;text-align:center;font-size:16px;font-weight:900;border:1.5px solid ${orderNum?'var(--ao)':'var(--border-dark)'};border-radius:8px;background:${orderNum?'var(--ao)':'var(--bg)'};color:${orderNum?'#fff':'var(--muted)'};font-family:inherit;">
         </div>`:''}
         <div class="dcard-bar bar-${m.course}" style="grid-column:${showDeliveryOrder?2:1}"></div>
-        <div class="dcard-body" style="padding:8px 8px;grid-column:${showDeliveryOrder?3:2};cursor:pointer;" onclick="showDeliveryInfoPopup('${m.id}')">
-          <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:${(isReceipt||hasTime)&&!isDone?'5':'0'}px;">
-            ${isReceipt&&!isDone?`<span style="font-size:10px;font-weight:800;color:#fff;background:#E53E3E;padding:2px 8px;border-radius:4px;display:inline-flex;align-items:center;gap:2px;">🧾 領収書</span>`:''}
-            ${hasTime&&!isDone?`<span style="font-size:10px;font-weight:800;color:#fff;background:#E8A020;padding:2px 8px;border-radius:4px;display:inline-flex;align-items:center;gap:2px;">⏰ ${escHtml(m.deliveryTime)}まで</span>`:''}
+        <div class="dcard-body" style="padding:10px 10px;grid-column:${showDeliveryOrder?3:2};">
+          <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:${(isReceipt||hasTime)&&!isDone?'6':'0'}px;">
+            ${isReceipt&&!isDone?`<span style="font-size:11px;font-weight:800;color:#fff;background:#E53E3E;padding:3px 9px;border-radius:4px;display:inline-flex;align-items:center;gap:2px;">🧾 領収書</span>`:''}
+            ${hasTime&&!isDone?`<span style="font-size:11px;font-weight:800;color:#fff;background:#E8A020;padding:3px 9px;border-radius:4px;display:inline-flex;align-items:center;gap:2px;">⏰ ${escHtml(m.deliveryTime)}まで</span>`:''}
           </div>
-          <div style="display:flex;align-items:center;gap:4px;">
-            <span class="dcard-name" style="flex:1;font-size:13px;">${escHtml(m.name)}</span>
-            ${(customerPhotos[m.id]&&customerPhotos[m.id].length)?`<button type="button" onclick="event.stopPropagation();openPhotoViewerForCust('${m.id}')" style="flex-shrink:0;padding:2px 6px;border-radius:10px;border:1px solid #8B5CF6;background:#F3EEFF;color:#8B5CF6;font-size:9px;font-weight:700;font-family:inherit;white-space:nowrap;cursor:pointer;">📷 写真</button>`:''}
-            ${m.address?`<a href="https://maps.google.com/?q=${encodeURIComponent(m.address)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="flex-shrink:0;padding:2px 6px;border-radius:10px;border:1px solid var(--ao);background:var(--ao-bg);color:var(--ao);font-size:9px;font-weight:700;font-family:inherit;white-space:nowrap;text-decoration:none;">地図</a>`:''}
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span class="dcard-name" style="flex:1;font-size:20px;font-weight:800;">${escHtml(m.name)}</span>
+            ${(customerPhotos[m.id]&&customerPhotos[m.id].length)?`<button type="button" onclick="openPhotoViewerForCust('${m.id}')" style="flex-shrink:0;padding:3px 8px;border-radius:10px;border:1px solid #8B5CF6;background:#F3EEFF;color:#8B5CF6;font-size:10px;font-weight:700;font-family:inherit;white-space:nowrap;cursor:pointer;">📷 写真</button>`:''}
           </div>
-          <div class="dcard-badges" style="margin-top:3px;">${badges(m)}${staffBadge(m)}</div>
-          ${m.memo?`<div class="dcard-memo" style="font-size:10px;margin-top:3px;">${escHtml(m.memo)}</div>`:''}
+          ${(m.phone||m.address)?`<div style="margin-top:4px;border-top:1px solid var(--border);">
+            ${m.phone?`<a href="tel:${escHtmlAttr(m.phone)}" style="display:flex;align-items:center;gap:6px;font-size:19px;font-weight:900;color:var(--ao);text-decoration:none;padding:8px 2px;border-bottom:1px solid var(--border);">📞 <span style="flex:1;">${escHtml(m.phone)}</span><span style="flex-shrink:0;font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap;">発信 ›</span></a>`:''}
+            ${m.address?`<a href="https://maps.google.com/?q=${encodeURIComponent(m.address)}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:6px;font-size:17px;font-weight:800;color:var(--text);text-decoration:none;padding:8px 2px;">📍 <span style="flex:1;line-height:1.3;">${escHtml(m.address)}</span><span style="flex-shrink:0;font-size:12px;font-weight:700;color:var(--midori-dk);white-space:nowrap;">地図 ›</span></a>`:''}
+          </div>`:''}
+          <div class="dcard-badges" style="margin-top:5px;">${badges(m)}${staffBadge(m)}</div>
+          ${m.memo?`<div class="dcard-memo" style="font-size:17px;font-weight:700;margin-top:5px;background:none;padding:0;">📝 ${escHtml(m.memo)}</div>`:''}
           ${getDailyMemo(m.id)}
         </div>
         <div class="dcard-right" style="padding:6px 8px;grid-column:${showDeliveryOrder?4:3}">
@@ -1954,7 +1989,7 @@ function getDailyMemo(custId){
   const selKey=fmtDate(selectedDate);
   const pm=bulkMemos[selKey]&&bulkMemos[selKey][custId]?bulkMemos[selKey][custId]:'';
   if(!pm) return '';
-  return `<div class="dcard-memo" style="background:#EBF3FD;color:#0A3570;border-left:3px solid var(--ao);">📝 本日メモ：${escHtml(pm)}</div>`;
+  return `<div class="dcard-memo" style="font-size:17px;font-weight:800;margin-top:5px;background:none;padding:0 0 0 8px;color:var(--ao-dk);border-left:3px solid var(--ao);">📝 本日メモ：${escHtml(pm)}</div>`;
 }
 function setDeliveryOrder(id,v){
   const n=parseInt(v);
