@@ -621,6 +621,11 @@ body.modal-open #main{overflow:hidden;}
     </div>
 
     <div class="form-row">
+      <div class="form-lbl">📞 電話番号</div>
+      <input class="form-input" id="cm-phone" type="tel" inputmode="tel" placeholder="例：090-1234-5678">
+    </div>
+
+    <div class="form-row">
       <div class="form-lbl">📷 写真（駐車場所・地図など、最大4枚）</div>
       <div id="cm-photos-list" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;"></div>
       <input type="file" id="cm-photo-input" accept="image/*" style="display:none;" onchange="onCmPhotoSelected(event)">
@@ -1175,6 +1180,8 @@ function initCounts(date){
 }
 initCounts(new Date());
 const done=new Set();
+// 配達完了にした時刻（{custId:'HH:MM'}）。doneと同じく「本日分」のみを意味する
+let doneTime={};
 // 「電子」領収書のメールを、その日すでに自動送信したお客様のID一覧（二重送信防止用。doneと同じく「本日分」のみ意味を持つ）
 const receiptSent=new Set();
 let iFilter='all',dFilter='all',dFilterSet=new Set(),dStaff='all',cFilter='all';
@@ -1301,10 +1308,20 @@ function toggleCal(){
       if(icon) icon.style.color=isToday?'var(--muted)':'var(--orenji)';
     }
   }
+  if(cal){
+    // 配達員ページでは、ヘッダーの下に「配達進捗」バーが固定表示されているため、
+    // カレンダーもその分だけさらに下にずらさないと、配達進捗バーと重なって表示されてしまう。
+    const hdrH0=document.querySelector('.hdr')?.offsetHeight||96;
+    const progBar0=document.getElementById('delivery-prog-bar');
+    const progH0=(progBar0 && progBar0.style.display!=='none')?progBar0.offsetHeight:0;
+    cal.style.top=(hdrH0+progH0)+'px';
+  }
   if(main){
     if(calOpen){
       const calH=document.querySelector('.cal-dropdown')?.offsetHeight||240;
       const hdrH=document.querySelector('.hdr')?.offsetHeight||96;
+      // 配達タブ自身の余白(tab-deliveryのpaddingTop)で配達進捗バーの分は別途確保済みのため、
+      // ここではヘッダー+カレンダーの高さだけでよい(進捗バー分を二重に足さない)
       main.style.paddingTop=(hdrH+calH)+'px';
     } else {
       adjustMainPadding();
@@ -1705,6 +1722,29 @@ function closeCourseMenu(){
   menu.innerHTML='';
 }
 
+// 配達員ページで、顧客情報（名前・電話・住所・メモなど）をタップした時に
+// 文字を大きくして表示するポップアップ（配達中に見やすくするための機能）
+function showDeliveryInfoPopup(id){
+  const m=MASTER.find(x=>x.id===id);
+  if(!m) return;
+  const selKey=fmtDate(selectedDate);
+  const dailyMemo=bulkMemos[selKey]&&bulkMemos[selKey][id]?bulkMemos[selKey][id]:'';
+  const menu=document.getElementById('course-menu');
+  menu.innerHTML=`<div style="background:var(--surface);border-radius:22px 22px 0 0;padding:16px 20px calc(28px + env(safe-area-inset-bottom,0px));width:100%;max-height:80vh;overflow-y:auto;">
+    <div style="width:36px;height:4px;background:var(--border-dark);border-radius:2px;margin:0 auto 16px;"></div>
+    <div style="font-size:26px;font-weight:900;line-height:1.3;margin-bottom:14px;">${escHtml(m.name)}</div>
+    ${m.deliveryTime?`<div style="font-size:16px;font-weight:800;color:#8a5a00;background:#FFF8E6;border-radius:10px;padding:10px 14px;margin-bottom:10px;">⏰ ${escHtml(m.deliveryTime)}までにお届け</div>`:''}
+    ${m.phone?`<a href="tel:${escHtmlAttr(m.phone)}" style="display:block;font-size:20px;font-weight:800;color:var(--ao);background:var(--ao-bg);border-radius:12px;padding:14px 16px;margin-bottom:10px;text-decoration:none;">📞 ${escHtml(m.phone)}</a>`:''}
+    ${m.address?`<a href="https://maps.google.com/?q=${encodeURIComponent(m.address)}" target="_blank" rel="noopener" style="display:block;font-size:18px;font-weight:700;color:var(--text);background:var(--bg);border-radius:12px;padding:14px 16px;margin-bottom:10px;text-decoration:none;line-height:1.4;">📍 ${escHtml(m.address)}</a>`:''}
+    ${m.memo?`<div style="font-size:16px;font-weight:600;color:var(--muted);background:var(--bg);border-radius:12px;padding:12px 14px;margin-bottom:10px;white-space:pre-wrap;">📝 ${escHtml(m.memo)}</div>`:''}
+    ${dailyMemo?`<div style="font-size:16px;font-weight:700;color:#0A3570;background:#EBF3FD;border-left:3px solid var(--ao);border-radius:8px;padding:12px 14px;margin-bottom:10px;white-space:pre-wrap;">📝 本日メモ：${escHtml(dailyMemo)}</div>`:''}
+    <div class="course-menu-item" style="justify-content:center;color:var(--muted);font-size:15px;margin-top:6px;" onclick="closeCourseMenu()">閉じる</div>
+  </div>`;
+  menu.classList.remove('hidden');
+  menu.style.cssText='position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;backdrop-filter:blur(2px);';
+  menu.onclick=function(ev){if(ev.target===menu)closeCourseMenu();};
+}
+
 function setC(id,v){
   const n=parseInt(v);counts[id]=isNaN(n)||n<0?0:Math.min(n,999);
   // 「本日の注文」タブでの変更も、予約タブと同じ場所(bulkOrders＝日付ごとの個数)に書き込んでおく。
@@ -1733,8 +1773,15 @@ function spin(id,d){
 function renderDelivery(){
   // ピンクドライバーはチップ・担当者バー非表示
   const isPinkDriver=currentRole==='driver'&&currentDriverCourse==='pinku';
+  // 配達完了チェック(done)は「本日分」のみを意味する単一の状態（日付ごとの履歴は持っていない）。
+  // そのため、カレンダーで本日以外の日付を表示している間は、本日の完了チェックをそのまま
+  // 流用して「もう配達済みです」のように見せてしまわないよう、完了表示自体を無効化する。
+  const _isTodaySelected=sameDay(selectedDate,TODAY);
 
   let html='';
+  if(!_isTodaySelected){
+    html+=`<div style="background:#FFF3E0;border-bottom:1px solid #F0C080;padding:10px 14px;font-size:12px;font-weight:700;color:#8a5a00;">📅 ${selectedDate.getMonth()+1}月${selectedDate.getDate()}日を表示中（本日ではありません）。配達完了チェックはできません。</div>`;
+  }
   if(!isPinkDriver){
     const dChips=[
       {f:'all',label:'すべて'},
@@ -1768,9 +1815,10 @@ function renderDelivery(){
     return true;
   });
   // 未完了を上、完了済みを下に。同じ完了状態なら順番でソート
+  // (本日以外の日付を表示中は、本日分のdoneをそのまま使わず常に「未完了」として扱う)
   active.sort((a,b)=>{
-    const da=done.has(a.id)?1:0;
-    const db=done.has(b.id)?1:0;
+    const da=(_isTodaySelected&&done.has(a.id))?1:0;
+    const db=(_isTodaySelected&&done.has(b.id))?1:0;
     if(da!==db) return da-db;
     const oa=deliveryOrder[a.id]||999;
     const ob=deliveryOrder[b.id]||999;
@@ -1778,7 +1826,7 @@ function renderDelivery(){
   });
 
   const total=active.length;
-  const doneCount=active.filter(m=>done.has(m.id)).length;
+  const doneCount=_isTodaySelected?active.filter(m=>done.has(m.id)).length:0;
   const pct=total>0?Math.round(doneCount/total*100):0;
 
 
@@ -1805,7 +1853,7 @@ function renderDelivery(){
   } else {
     html+=`<div>`;
     active.forEach(m=>{
-      const isDone=done.has(m.id);
+      const isDone=_isTodaySelected&&done.has(m.id);
       const isReceipt=m.receipt;
       const hasTime=m.deliveryTime&&m.deliveryTime.trim();
       const hasMemo=m.memo&&m.memo.trim();
@@ -1829,7 +1877,7 @@ function renderDelivery(){
             style="width:36px;height:36px;text-align:center;font-size:16px;font-weight:900;border:1.5px solid ${orderNum?'var(--ao)':'var(--border-dark)'};border-radius:8px;background:${orderNum?'var(--ao)':'var(--bg)'};color:${orderNum?'#fff':'var(--muted)'};font-family:inherit;">
         </div>`:''}
         <div class="dcard-bar bar-${m.course}" style="grid-column:${showDeliveryOrder?2:1}"></div>
-        <div class="dcard-body" style="padding:8px 8px;grid-column:${showDeliveryOrder?3:2}">
+        <div class="dcard-body" style="padding:8px 8px;grid-column:${showDeliveryOrder?3:2};cursor:pointer;" onclick="showDeliveryInfoPopup('${m.id}')">
           <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:${(isReceipt||hasTime)&&!isDone?'5':'0'}px;">
             ${isReceipt&&!isDone?`<span style="font-size:10px;font-weight:800;color:#fff;background:#E53E3E;padding:2px 8px;border-radius:4px;display:inline-flex;align-items:center;gap:2px;">🧾 領収書</span>`:''}
             ${hasTime&&!isDone?`<span style="font-size:10px;font-weight:800;color:#fff;background:#E8A020;padding:2px 8px;border-radius:4px;display:inline-flex;align-items:center;gap:2px;">⏰ ${escHtml(m.deliveryTime)}まで</span>`:''}
@@ -1837,7 +1885,7 @@ function renderDelivery(){
           <div style="display:flex;align-items:center;gap:4px;">
             <span class="dcard-name" style="flex:1;font-size:13px;">${escHtml(m.name)}</span>
             ${(customerPhotos[m.id]&&customerPhotos[m.id].length)?`<button type="button" onclick="event.stopPropagation();openPhotoViewerForCust('${m.id}')" style="flex-shrink:0;padding:2px 6px;border-radius:10px;border:1px solid #8B5CF6;background:#F3EEFF;color:#8B5CF6;font-size:9px;font-weight:700;font-family:inherit;white-space:nowrap;cursor:pointer;">📷 写真</button>`:''}
-            ${m.address?`<a href="https://maps.google.com/?q=${encodeURIComponent(m.address)}" target="_blank" rel="noopener" style="flex-shrink:0;padding:2px 6px;border-radius:10px;border:1px solid var(--ao);background:var(--ao-bg);color:var(--ao);font-size:9px;font-weight:700;font-family:inherit;white-space:nowrap;text-decoration:none;">地図</a>`:''}
+            ${m.address?`<a href="https://maps.google.com/?q=${encodeURIComponent(m.address)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="flex-shrink:0;padding:2px 6px;border-radius:10px;border:1px solid var(--ao);background:var(--ao-bg);color:var(--ao);font-size:9px;font-weight:700;font-family:inherit;white-space:nowrap;text-decoration:none;">地図</a>`:''}
           </div>
           <div class="dcard-badges" style="margin-top:3px;">${badges(m)}${staffBadge(m)}</div>
           ${m.memo?`<div class="dcard-memo" style="font-size:10px;margin-top:3px;">${escHtml(m.memo)}</div>`:''}
@@ -1846,7 +1894,8 @@ function renderDelivery(){
         <div class="dcard-right" style="padding:6px 8px;grid-column:${showDeliveryOrder?4:3}">
           <div class="dcard-count" style="font-size:18px;">${counts[m.id]}</div>
           <div class="dcard-unit">食</div>
-          <button class="chk${isDone?' on':''}" onclick="toggleDone('${m.id}')">✓</button>
+          <button class="chk${isDone?' on':''}" ${_isTodaySelected?`onclick="toggleDone('${m.id}')"`:'disabled style="opacity:.35;cursor:not-allowed;"'}>✓</button>
+          ${isDone&&doneTime[m.id]?`<div style="font-size:9px;font-weight:700;color:var(--midori-dk);margin-top:2px;white-space:nowrap;">${doneTime[m.id]}完了</div>`:''}
         </div>
       </div>`;
     });
@@ -1929,10 +1978,16 @@ function onDeliveryOrderBlur(id){
 }
 
 function toggleDone(id){
+  // done(配達完了チェック)は「本日分」専用の状態のため、本日以外の日付を見ている時は
+  // 変更できないようにする（画面上はボタン自体をdisabledにしているが、念のための二重ガード）
+  if(!sameDay(selectedDate,TODAY)){ toast('本日以外の日付では配達完了にできません'); return; }
   if(done.has(id)){
     done.delete(id);
+    delete doneTime[id];
   } else {
     done.add(id);
+    const now=new Date();
+    doneTime[id]=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
     toast('配達完了 ✓');
     // 領収書の電子自動送信は2026年9月に一旦撤去（下のmaybeSendReceiptOnDeliveryは無効化中。詳細はその定義部のコメント参照）
   }
@@ -2285,6 +2340,7 @@ function openCustModal(id){
     document.getElementById('cm-kake').value=String(m.kake);
     document.getElementById('cm-memo').value=m.memo;
     document.getElementById('cm-address').value=m.address||'';
+    document.getElementById('cm-phone').value=m.phone||'';
     document.getElementById('cm-time-input').value=m.deliveryTime||'';
     document.getElementById('cm-email').value=m.email||'';
     document.getElementById('cm-closing').value=m.closing||'';
@@ -2312,6 +2368,7 @@ function openCustModal(id){
     document.getElementById('cm-kake').value='false';
     document.getElementById('cm-memo').value='';
     document.getElementById('cm-address').value='';
+    document.getElementById('cm-phone').value='';
     document.getElementById('cm-time-input').value='';
     document.getElementById('cm-email').value='';
     document.getElementById('cm-closing').value='';
@@ -2443,6 +2500,7 @@ async function saveCust(){
     kake:document.getElementById('cm-kake').value==='true',
     memo:document.getElementById('cm-memo').value.trim(),
     address:document.getElementById('cm-address').value.trim(),
+    phone:document.getElementById('cm-phone').value.trim(),
     deliveryTime:document.getElementById('cm-time-input').value||'',
     email:document.getElementById('cm-email').value.trim(),
     closing:document.getElementById('cm-closing').value,
@@ -4870,6 +4928,7 @@ function pruneExpiredOnetimeCustomers(){
     if(m.temporary && m.addedDate && m.addedDate!==todayKey){
       delete counts[m.id];
       done.delete(m.id);
+      delete doneTime[m.id];
       receiptSent.delete(m.id);
       MASTER.splice(i,1);
       changed=true;
@@ -4898,6 +4957,7 @@ function saveToLocal(){
     localStorage.setItem(lsKey('bentoCourseAssign'), JSON.stringify(COURSE_ASSIGN));
     const todayKey = fmtDate(new Date());
     localStorage.setItem(lsKey('bentoDone'), JSON.stringify([...done]));
+    localStorage.setItem(lsKey('bentoDoneTime'), JSON.stringify(doneTime));
     localStorage.setItem(lsKey('bentoDoneDate'), todayKey);
     localStorage.setItem(lsKey('bentoReceiptSent'), JSON.stringify([...receiptSent]));
     localStorage.setItem(lsKey('bentoReceiptSentDate'), todayKey);
@@ -5486,6 +5546,7 @@ function buildStateSnapshot(){
     pinkStaff: PINK_STAFF,
     courseAssign: COURSE_ASSIGN,
     done: [...done],
+    doneTime: {...doneTime},
     doneDate: fmtDate(new Date()),
     receiptSent: [...receiptSent],
     receiptSentDate: fmtDate(new Date()),
@@ -5611,8 +5672,10 @@ function applyRemoteState(data){
   if(Array.isArray(data.done) && data.doneDate===todayKey){
     done.clear();
     data.done.forEach(id=>done.add(id));
+    doneTime=(data.doneTime && typeof data.doneTime==='object')?{...data.doneTime}:{};
   } else if(data.doneDate && data.doneDate!==todayKey){
     done.clear();
+    doneTime={};
   }
   if(Array.isArray(data.receiptSent) && data.receiptSentDate===todayKey){
     receiptSent.clear();
@@ -5638,6 +5701,7 @@ function applyRemoteState(data){
     localStorage.setItem(lsKey('bentoPinkStaff'), JSON.stringify(PINK_STAFF));
     localStorage.setItem(lsKey('bentoCourseAssign'), JSON.stringify(COURSE_ASSIGN));
     localStorage.setItem(lsKey('bentoDone'), JSON.stringify([...done]));
+    localStorage.setItem(lsKey('bentoDoneTime'), JSON.stringify(doneTime));
     localStorage.setItem(lsKey('bentoDoneDate'), todayKey);
   }catch(e){}
   // コース変更や顧客の追加・削除など、カードの並び自体が変わりうる更新が
@@ -5827,6 +5891,8 @@ function loadFromLocal(){
     if(savedDoneDate === todayKey){
       const dn = localStorage.getItem(lsKey('bentoDone'));
       if(dn){ JSON.parse(dn).forEach(id=>done.add(id)); }
+      const dt = localStorage.getItem(lsKey('bentoDoneTime'));
+      if(dt){ const parsed=JSON.parse(dt); if(parsed&&typeof parsed==='object') doneTime=parsed; }
     }
   }catch(e){ try{localStorage.removeItem(lsKey('bentoDone'));}catch(_){} }
   try{
