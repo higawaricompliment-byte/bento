@@ -1917,11 +1917,9 @@ function renderDelivery(){
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span class="dcard-name" style="flex:1;font-size:20px;font-weight:800;">${escHtml(m.name)}</span>
             ${(customerPhotos[m.id]&&customerPhotos[m.id].length)?`<button type="button" onclick="openPhotoViewerForCust('${m.id}')" style="flex-shrink:0;padding:3px 8px;border-radius:10px;border:1px solid #8B5CF6;background:#F3EEFF;color:#8B5CF6;font-size:10px;font-weight:700;font-family:inherit;white-space:nowrap;cursor:pointer;">📷 写真</button>`:''}
+            ${m.address?`<a href="https://maps.google.com/?q=${encodeURIComponent(m.address)}" target="_blank" rel="noopener" style="flex-shrink:0;padding:5px 11px;border-radius:12px;border:1.5px solid var(--midori);background:var(--midori-bg);color:var(--midori-dk);font-size:14px;font-weight:800;font-family:inherit;white-space:nowrap;text-decoration:none;">📍 地図</a>`:''}
           </div>
-          ${(m.phone||m.address)?`<div style="margin-top:4px;border-top:1px solid var(--border);">
-            ${m.phone?`<a href="tel:${escHtmlAttr(m.phone)}" style="display:flex;align-items:center;gap:6px;font-size:19px;font-weight:900;color:var(--ao);text-decoration:none;padding:8px 2px;border-bottom:1px solid var(--border);">📞 <span style="flex:1;">${escHtml(m.phone)}</span><span style="flex-shrink:0;font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap;">発信 ›</span></a>`:''}
-            ${m.address?`<a href="https://maps.google.com/?q=${encodeURIComponent(m.address)}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:6px;font-size:17px;font-weight:800;color:var(--text);text-decoration:none;padding:8px 2px;">📍 <span style="flex:1;line-height:1.3;">${escHtml(m.address)}</span><span style="flex-shrink:0;font-size:12px;font-weight:700;color:var(--midori-dk);white-space:nowrap;">地図 ›</span></a>`:''}
-          </div>`:''}
+          ${m.phone?`<a href="tel:${escHtmlAttr(m.phone)}" style="display:flex;align-items:center;gap:6px;font-size:19px;font-weight:900;color:var(--ao);text-decoration:none;padding:8px 2px;margin-top:4px;border-top:1px solid var(--border);">📞 <span style="flex:1;">${escHtml(m.phone)}</span><span style="flex-shrink:0;font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap;">発信 ›</span></a>`:''}
           <div class="dcard-badges" style="margin-top:5px;">${badges(m)}${staffBadge(m)}</div>
           ${m.memo?`<div class="dcard-memo" style="font-size:17px;font-weight:700;margin-top:5px;background:none;padding:0;">📝 ${escHtml(m.memo)}</div>`:''}
           ${getDailyMemo(m.id)}
