@@ -406,10 +406,11 @@ body.modal-open #main{overflow:hidden;}
           <span id="date-bar-sub" style="font-size:10px;font-weight:800;color:var(--ao);letter-spacing:.03em;"></span>
           <span id="date-bar-label" style="font-size:16px;font-weight:900;color:var(--text);letter-spacing:-.01em;"></span>
         </div>
-        <div style="display:flex;align-items:center;gap:6px;margin-top:2px;">
+        <div style="display:flex;align-items:center;gap:6px;margin-top:2px;flex-wrap:wrap;row-gap:3px;">
           <span id="hdr-clock" style="font-size:10px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;"></span>
           <span style="font-size:10px;color:var(--border-dark);">｜</span>
           <span id="hdr-total" style="font-size:10px;font-weight:800;color:var(--text);">0食</span>
+          <span style="font-size:10px;font-weight:800;color:var(--midori-dk);background:var(--midori-bg);padding:2px 7px;border-radius:10px;display:inline-flex;align-items:center;gap:2px;white-space:nowrap;">✓ 自動保存ON</span>
         </div>
       </div>
       <!-- カレンダーボタン -->
@@ -2820,6 +2821,10 @@ function deleteStaffStep(){
 function renderSummary(){
   const active=MASTER.filter(m=>counts[m.id]>0);
   const total=active.reduce((s,m)=>s+counts[m.id],0);
+  // 配達完了チェック(done)は「本日分」専用の状態（日付ごとの履歴は持たない）ため、
+  // 配達員ページと同様、本日以外の日付を見ている間は完了状況を表示しない
+  const _isTodaySelected=sameDay(selectedDate,TODAY);
+  const doneCountAll=_isTodaySelected?active.filter(m=>done.has(m.id)).length:0;
 
   const courseTotals={};
   COURSE_ORDER.forEach(c=>{
@@ -2839,6 +2844,7 @@ function renderSummary(){
         🖨 印刷
       </button>
     </div>
+    ${_isTodaySelected&&active.length?`<div style="font-size:13px;font-weight:800;color:${doneCountAll===active.length?'var(--midori-dk)':'var(--muted)'};background:${doneCountAll===active.length?'var(--midori-bg)':'var(--bg)'};border-radius:8px;padding:6px 10px;display:inline-flex;align-items:center;gap:4px;">✓ 配達完了 ${doneCountAll} / ${active.length}件</div>`:''}
     <div style="display:flex;gap:10px;flex-wrap:wrap;">
       ${COURSE_ORDER.map(c=>`
         <div style="display:flex;align-items:center;gap:4px;">
@@ -2893,6 +2899,7 @@ function renderSummary(){
               </select>
             </div>
             <div class="srow-cnt">${v}</div>
+            ${_isTodaySelected&&done.has(m.id)?`<span style="font-size:11px;font-weight:800;color:var(--midori-dk);flex-shrink:0;margin-left:6px;white-space:nowrap;">✓${doneTime[m.id]?' '+doneTime[m.id]:''}</span>`:''}
           </div>`;
         });
       });
@@ -2906,6 +2913,7 @@ function renderSummary(){
             ${m.receipt?'<span class="badge-r">領収</span>':''}
           </div>
           <div class="srow-cnt">${v}</div>
+          ${_isTodaySelected&&done.has(m.id)?`<span style="font-size:11px;font-weight:800;color:var(--midori-dk);flex-shrink:0;margin-left:6px;white-space:nowrap;">✓${doneTime[m.id]?' '+doneTime[m.id]:''}</span>`:''}
         </div>`;
       });
     }
